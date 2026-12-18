@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 
-// Mirrors api/controllers/auth.controller.js and api/utils/verifyUser.js.
+// Mirrors server/controllers/auth.controller.js and server/utils/verifyUser.js.
 const STEPS = [
   {
     title: "They enter an email and password",
