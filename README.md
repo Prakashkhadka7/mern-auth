@@ -66,7 +66,7 @@ mern-auth/
 ### Backend (.env at project root)
 ```
 PORT=3000
-MONGO_URI=your_mongo_connection_string
+MONGO=your_mongo_connection_string
 JWT_SECRET=your_jwt_secret
 CLOUDINARY_CLOUD_NAME=your_cloudinary_name
 CLOUDINARY_API_KEY=your_cloudinary_api_key
