@@ -1,42 +1,44 @@
-import { GoogleAuthProvider,signInWithPopup,getAuth } from "firebase/auth";
+import { useState } from "react";
+import { GoogleAuthProvider, signInWithPopup, getAuth } from "firebase/auth";
 import { app } from "../firebase";
 import { useDispatch } from "react-redux";
 import { signInSuccess } from "../redux/user/userSlice";
-import { useNavigate } from "react-router-dom";
 import { FcGoogle } from "react-icons/fc";
+import { Button } from "@/components/ui/button";
+import { notify } from "@/lib/notify";
+import { request } from "@/lib/request";
+
+const CANCELLED = ["auth/popup-closed-by-user", "auth/cancelled-popup-request"];
+
+function explain(error) {
+  if (error.code === "auth/popup-blocked") return "Your browser blocked the Google window. Allow pop-ups for this site and try again.";
+  if (error.code?.startsWith("auth/")) return "Google sign-in isn't available right now. Use your email and password instead.";
+  return error.message;
+}
 
 export default function OAuth() {
-  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
   const dispatch = useDispatch();
-    const handleGoogleClick =  async() => {
-        try {
-         const provider = new GoogleAuthProvider();
-         const auth = getAuth(app);
-         const result = await signInWithPopup(auth, provider);
-         console.log("Results",result);
-         const res = await fetch("/api/auth/google",{
-            method:"POST",
-            headers:{"Content-Type":"application/json"},
-            body:JSON.stringify({name:result.user.displayName,email:result.user.email,photo:result.user.
-              photoURL})
-         })
-         const data = await res.json();
-         dispatch(signInSuccess(data));
-         console.log(data);
-         navigate("/")
-        }catch(error){
-            console.log(error);
-        }
+
+  const handleGoogleClick = async () => {
+    setBusy(true);
+    try {
+      const { user } = await signInWithPopup(getAuth(app), new GoogleAuthProvider());
+      const data = await request("/api/auth/google", {
+        method: "POST",
+        body: { idToken: await user.getIdToken() },
+      });
+      notify.success(`Welcome, ${data.username}`, "You're signed in with Google.");
+      dispatch(signInSuccess(data));
+    } catch (error) {
+      if (!CANCELLED.includes(error.code)) notify.error("Google sign-in didn't work", explain(error));
+      setBusy(false);
     }
+  };
+
   return (
-      // <button type="button" onClick={handleGoogleClick} className=' bg-red-700 text-white rounded-lg p-3 uppercase hover:opacity-95'>Continue with google</button>
-      <button
-      onClick={handleGoogleClick}
-      type="button"
-      className="w-full border border-gray-300 rounded-md px-4 py-2 flex items-center justify-center gap-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition duration-150 ease-in-out"
-    >
-      <FcGoogle className="text-xl" />
-      <span>Sign in with Google</span>
-    </button>
-  )
+    <Button type="button" variant="outline" size="lg" onClick={handleGoogleClick} disabled={busy} className="w-full [&_svg]:size-5">
+      <FcGoogle /> {busy ? "Waiting for Google…" : "Continue with Google"}
+    </Button>
+  );
 }

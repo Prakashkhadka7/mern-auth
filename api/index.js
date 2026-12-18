@@ -1,9 +1,9 @@
 import express from 'express';
 import mongoose from 'mongoose';
 import donenv from 'dotenv';
-import userRoutes from './routes/user.route.js';
-import authRoutes from './routes/auth.route.js';
-import imageRoutes from './routes/image.route.js';
+import userRoutes from '../server/routes/user.route.js';
+import authRoutes from '../server/routes/auth.route.js';
+import imageRoutes from '../server/routes/image.route.js';
 import cors from "cors";
 import cookieParser from 'cookie-parser';
 import path from 'path';
@@ -47,6 +47,11 @@ app.use((error, req, res, next) => {
   });
 });
 
-app.listen(port, () => {
-  console.log(`Server listening on port ${port}!`);
-});
+// Vercel runs the exported app as a serverless function, so only listen elsewhere
+if (!process.env.VERCEL) {
+  app.listen(port, () => {
+    console.log(`Server listening on port ${port}!`);
+  });
+}
+
+export default app;

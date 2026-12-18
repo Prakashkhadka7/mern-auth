@@ -1,60 +1,36 @@
+@import "@fontsource-variable/archivo/wdth.css";
+@import "@fontsource-variable/hanken-grotesk/index.css";
+@import "@fontsource/b612-mono/400.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 0 0% 3.9%;
-    --card: 0 0% 100%;
-    --card-foreground: 0 0% 3.9%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 3.9%;
-    --primary: 0 0% 9%;
-    --primary-foreground: 0 0% 98%;
-    --secondary: 0 0% 96.1%;
-    --secondary-foreground: 0 0% 9%;
-    --muted: 0 0% 96.1%;
-    --muted-foreground: 0 0% 45.1%;
-    --accent: 0 0% 96.1%;
-    --accent-foreground: 0 0% 9%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 89.8%;
-    --input: 0 0% 89.8%;
-    --ring: 0 0% 3.9%;
-    --chart-1: 12 76% 61%;
-    --chart-2: 173 58% 39%;
-    --chart-3: 197 37% 24%;
-    --chart-4: 43 74% 66%;
-    --chart-5: 27 87% 67%;
-    --radius: 0.5rem
-  }
-  .dark {
-    --background: 0 0% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 0 0% 3.9%;
-    --card-foreground: 0 0% 98%;
-    --popover: 0 0% 3.9%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 0 0% 98%;
-    --primary-foreground: 0 0% 9%;
-    --secondary: 0 0% 14.9%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 0 0% 14.9%;
-    --muted-foreground: 0 0% 63.9%;
-    --accent: 0 0% 14.9%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 14.9%;
-    --input: 0 0% 14.9%;
-    --ring: 0 0% 83.1%;
-    --chart-1: 220 70% 50%;
-    --chart-2: 160 60% 45%;
-    --chart-3: 30 80% 55%;
-    --chart-4: 280 65% 60%;
-    --chart-5: 340 75% 55%
+    --background: 170 17% 93%;
+    --foreground: 190 48% 12%;
+    --card: 160 25% 99%;
+    --card-foreground: 190 48% 12%;
+    --popover: 160 25% 99%;
+    --popover-foreground: 190 48% 12%;
+    --primary: 177 79% 20%;
+    --primary-foreground: 160 30% 97%;
+    --secondary: 172 18% 87%;
+    --secondary-foreground: 190 48% 12%;
+    --muted: 172 18% 89%;
+    --muted-foreground: 188 16% 34%;
+    --accent: 172 20% 87%;
+    --accent-foreground: 190 48% 12%;
+    --destructive: 4 70% 43%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 175 14% 80%;
+    --input: 178 12% 62%;
+    --ring: 177 79% 24%;
+    --pass: 189 52% 11%;
+    --pass-foreground: 160 30% 94%;
+    --stamp: 11 78% 58%;
+    --radius: 0.625rem
   }
 }
 
@@ -63,6 +39,45 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+  h1, h2 {
+    font-family: "Archivo Variable", sans-serif;
+    font-stretch: 116%;
+    font-weight: 640;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+  :focus-visible {
+    @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
+  }
+}
+
+@layer components {
+  /* Everything on the pass is sized in cqw so it scales as one printed object */
+  .pass {
+    container-type: inline-size;
+    aspect-ratio: 1.586;
+  }
+  /* Fades the engraving out behind the name and the printed code */
+  .pass-seal {
+    mask-image: linear-gradient(to right, rgb(0 0 0 / 0.12) 12%, #000 48%),
+      linear-gradient(to top, rgb(0 0 0 / 0.2) 24%, #000 46%);
+    mask-composite: intersect;
+  }
+  .pass-name {
+    font-family: "Archivo Variable", sans-serif;
+    font-stretch: 120%;
+    font-weight: 620;
+    font-size: 6.4cqw;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+  }
+  .pass-small { font-size: max(3cqw, 10px); }
+  .pass-mrz {
+    font-family: "B612 Mono", monospace;
+    font-size: 3.7cqw;
+    line-height: 1.5;
+    white-space: pre;
   }
 }

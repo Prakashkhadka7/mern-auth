@@ -41,12 +41,14 @@ A full-stack authentication application built using the **MERN stack** — Mongo
 ```
 mern-auth/
 |
-├── api/                # Express backend
+├── api/
+|   └── index.js        # Express entry point (Vercel deploys each file here as a function)
+|
+├── server/             # Backend code used by the API
 |   ├── controllers/
 |   ├── routes/
 |   ├── models/
-|   ├── utils/
-|   └── index.js
+|   └── utils/
 |
 ├── client/             # React frontend
 |   ├── src/
