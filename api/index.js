@@ -47,6 +47,11 @@ app.use((error, req, res, next) => {
   });
 });
 
-app.listen(port, () => {
-  console.log(`Server listening on port ${port}!`);
-});
+// Vercel runs the exported app as a serverless function, so only listen elsewhere
+if (!process.env.VERCEL) {
+  app.listen(port, () => {
+    console.log(`Server listening on port ${port}!`);
+  });
+}
+
+export default app;
