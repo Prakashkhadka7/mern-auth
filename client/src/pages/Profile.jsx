@@ -1,177 +1,158 @@
-import { useSelector } from "react-redux";
-import { useRef, useEffect, useState } from "react";
-import axios from "axios";
-import { useDispatch } from "react-redux";
-import {
-  updateUserFailure,
-  updateUserStart,
-  updateUserSuccess,
-  deleteUserSuccess,
-  deleteUserStart,
-  deleteUserFailure,
-  signOut,
-} from "../redux/user/userSlice";
-import {
-  showSuccessToast,
-  showErrorAlert,
-  showConfirmAlert,
-} from "../utils/alert.jsx";
-import { Button } from "@/components/ui/button";
-import { FaUserEdit, FaTrashAlt, FaSignOutAlt } from "react-icons/fa";
+import { useRef, useState } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import { motion } from "framer-motion";
+import { Camera } from "lucide-react";
+import { deleteUserSuccess, signOut, updateUserSuccess } from "../redux/user/userSlice";
+import Avatar from "@/components/Avatar";
+import Field from "@/components/Field";
+import Pass from "@/components/Pass";
+import { Button } from "@/components/ui/button";
+import { useSignOut } from "@/hooks/useSignOut";
+import { confirmAction, notify } from "@/lib/notify";
+import { request } from "@/lib/request";
+
+const apiUrl = import.meta.env.VITE_API_URL || "";
+const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
+
+const formatDate = (value) =>
+  new Date(value).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
 
 export default function Profile() {
-  const apiUrl = import.meta.env.VITE_API_URL;
-  const { currentUser, loading, error } = useSelector((state) => state.user);
+  const { currentUser } = useSelector((state) => state.user);
+  const [username, setUsername] = useState(currentUser.username);
+  const [email, setEmail] = useState(currentUser.email);
+  const [password, setPassword] = useState("");
+  const [photo, setPhoto] = useState(currentUser.profilePicture);
+  const [uploading, setUploading] = useState(false);
+  const [busy, setBusy] = useState(false);
   const fileRef = useRef(null);
-  const [image, setImage] = useState(null);
-  const [formData, setFormData] = useState({});
   const dispatch = useDispatch();
-  const [updateSuccess, setUpdateSuccess] = useState(false);
+  const handleSignOut = useSignOut();
 
-  useEffect(() => {
-    if (image) {
-      handleUpload();
+  // Send only what changed, so an untouched password is never overwritten.
+  const changes = {};
+  if (username !== currentUser.username) changes.username = username;
+  if (email !== currentUser.email) changes.email = email;
+  if (photo !== currentUser.profilePicture) changes.profilePicture = photo;
+  if (password) changes.password = password;
+  const hasChanges = Object.keys(changes).length > 0;
+
+  const handleFailure = (title, error) => {
+    if (error.status === 401 || error.status === 403) {
+      notify.info("Your session has ended", "Sign in again to carry on.");
+      dispatch(signOut());
+      return;
     }
-  }, [image]);
-
-  const handleImageChange = (e) => {
-    setImage(e.target.files[0]);
+    const taken = error.message.includes("E11000");
+    notify.error(title, taken ? "That username or email is already taken." : error.message);
   };
 
-  const handleUpload = async () => {
-    if (!image) return alert("Please select an image.");
-    const formPayload = new FormData();
-    formPayload.append("image", image);
+  const handlePhoto = async (e) => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) return notify.error("That file isn't an image", "Choose a JPG, PNG or WebP.");
+    if (file.size > MAX_PHOTO_BYTES) return notify.error("That photo is too large", "Choose one under 4 MB.");
+
+    setUploading(true);
     try {
-      const { data } = await axios.post(`${apiUrl}/api/images/upload`, formPayload);
-      setFormData({ ...formData, profilePicture: data.imageUrl });
-    } catch (error) {
-      console.error("Upload failed", error);
+      const body = new FormData();
+      body.append("image", file);
+      const { imageUrl } = await request(`${apiUrl}/api/images/upload`, { method: "POST", body });
+      setPhoto(imageUrl);
+      notify.info("Photo uploaded", "Save changes to use it on your profile.");
+    } catch {
+      notify.error("Photo not uploaded", "Try again, or choose a different image.");
+    } finally {
+      setUploading(false);
     }
-  };
-
-  const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.id]: e.target.value });
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setBusy(true);
     try {
-      dispatch(updateUserStart());
-      const response = await fetch(`/api/user/update/${currentUser._id}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
-      });
-      const data = await response.json();
-      dispatch(updateUserSuccess(data));
-      setUpdateSuccess(true);
+      const user = await request(`/api/user/update/${currentUser._id}`, { method: "POST", body: changes });
+      dispatch(updateUserSuccess(user));
+      setPassword("");
+      notify.success("Changes saved");
     } catch (error) {
-      dispatch(updateUserFailure(error));
+      handleFailure("Changes not saved", error);
+    } finally {
+      setBusy(false);
     }
   };
 
-  const handleDelete = () => {
-    showConfirmAlert({
+  const handleDelete = async () => {
+    const confirmed = await confirmAction({
       title: "Delete your account?",
-      text: "This action is permanent.",
-      confirmText: "Yes, delete it!",
-      cancelText: "No, cancel",
-      onConfirm: async () => {
-        try {
-          dispatch(deleteUserStart());
-          const response = await fetch(`/api/user/delete/${currentUser._id}`, {
-            method: "DELETE",
-          });
-          const data = await response.json();
-          if (data.success === false) {
-            dispatch(deleteUserFailure(data));
-            showErrorAlert("Failed to delete account.");
-            return;
-          }
-          dispatch(deleteUserSuccess(data));
-          showSuccessToast("Account deleted!");
-        } catch (error) {
-          dispatch(deleteUserFailure(error));
-          showErrorAlert("Failed to delete account.");
-        }
-      },
+      text: `This permanently removes the account for ${currentUser.email}. It can't be undone.`,
+      confirmText: "Delete account",
+      cancelText: "Keep account",
+      destructive: true,
     });
-  };
-
-  const handleSignOut = async () => {
+    if (!confirmed) return;
     try {
-      await axios.get("/api/auth/signout");
-      dispatch(signOut());
+      await request(`/api/user/delete/${currentUser._id}`, { method: "DELETE" });
+      dispatch(deleteUserSuccess());
+      notify.success("Account deleted", "Your account has been removed.");
     } catch (error) {
-      showErrorAlert(error?.message ?? "Failed to signout.");
+      handleFailure("Account not deleted", error);
     }
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-white py-10 px-4 flex items-center justify-center">
-      <motion.div
-        className="w-full max-w-xl bg-white shadow-xl rounded-3xl p-8"
-        initial={{ opacity: 0, y: 40 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-      >
-        <h1 className="text-3xl font-bold text-center text-blue-700 mb-6">
-          <FaUserEdit className="inline-block mr-2" /> Profile Settings
-        </h1>
-        <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
-          <img
-            src={formData.profilePicture || currentUser.profilePicture}
-            alt="Profile"
-            className="h-24 w-24 rounded-full object-cover self-center border-4 border-blue-200 cursor-pointer"
-            onClick={() => fileRef.current.click()}
-          />
-          <input
-            type="file"
-            ref={fileRef}
-            onChange={handleImageChange}
-            style={{ display: "none" }}
-            accept="image/*"
-          />
-          <input
-            type="text"
-            id="username"
-            placeholder="Username"
-            className="bg-slate-100 rounded-lg p-3 border focus:outline-none focus:ring-2 focus:ring-blue-300"
-            defaultValue={currentUser.username}
-            onChange={handleChange}
-          />
-          <input
-            type="email"
-            id="email"
-            placeholder="Email"
-            className="bg-slate-100 rounded-lg p-3 border focus:outline-none focus:ring-2 focus:ring-blue-300"
-            defaultValue={currentUser.email}
-            onChange={handleChange}
-          />
-          <input
-            type="password"
-            id="password"
-            placeholder="New Password"
-            className="bg-slate-100 rounded-lg p-3 border focus:outline-none focus:ring-2 focus:ring-blue-300"
-            onChange={handleChange}
-          />
-          <Button type="submit" disabled={loading} className="w-full mt-2">
-            {loading ? "Updating..." : "Update Profile"}
-          </Button>
-          <div className="flex justify-between items-center text-sm text-gray-600 mt-4">
-            <button type="button" onClick={handleDelete} className="flex items-center gap-1 text-red-600 hover:text-red-800">
-              <FaTrashAlt /> Delete Account
-            </button>
-            <button type="button" onClick={handleSignOut} className="flex items-center gap-1 text-red-600 hover:text-red-800">
-              <FaSignOutAlt /> Sign Out
-            </button>
+    <div className="mx-auto grid max-w-6xl gap-12 px-4 py-10 sm:px-6 md:py-14 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-20">
+      <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: "easeOut" }} className="lg:sticky lg:top-28 lg:self-start">
+        <Pass name={username} email={email} seed={email} />
+        <dl className="mt-8 divide-y border-y text-sm">
+          <div className="flex justify-between gap-4 py-3">
+            <dt className="text-muted-foreground">Member since</dt>
+            <dd className="font-semibold">{currentUser.createdAt ? formatDate(currentUser.createdAt) : "Unknown"}</dd>
           </div>
-        </form>
-        {error && <p className="text-red-600 mt-4 text-center">Something went wrong</p>}
-        {updateSuccess && <p className="text-green-600 mt-4 text-center">Profile updated successfully!</p>}
+          <div className="flex justify-between gap-4 py-3">
+            <dt className="text-muted-foreground">Last updated</dt>
+            <dd className="font-semibold">{currentUser.updatedAt ? formatDate(currentUser.updatedAt) : "Unknown"}</dd>
+          </div>
+        </dl>
       </motion.div>
+
+      <div>
+        <h1 className="text-3xl sm:text-4xl">Your profile</h1>
+        <form onSubmit={handleSubmit} className="mt-8 space-y-5">
+          <div className="flex items-center gap-5">
+            <Avatar src={photo} name={username} className="size-20 text-2xl" />
+            <div>
+              <Button type="button" variant="outline" disabled={uploading} onClick={() => fileRef.current.click()}>
+                <Camera /> {uploading ? "Uploading…" : "Change photo"}
+              </Button>
+              <p className="mt-2 text-sm text-muted-foreground">JPG, PNG or WebP, up to 4 MB.</p>
+            </div>
+            <input ref={fileRef} type="file" accept="image/*" aria-label="Profile photo" className="hidden" onChange={handlePhoto} />
+          </div>
+          <Field id="username" label="Username" autoComplete="username" required maxLength={40} value={username} onChange={(e) => setUsername(e.target.value)} />
+          <Field id="email" label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          <Field id="password" label="New password" type="password" autoComplete="new-password" minLength={8} hint="Leave blank to keep your current password." value={password} onChange={(e) => setPassword(e.target.value)} />
+          <Button type="submit" size="lg" disabled={!hasChanges || busy || uploading}>{busy ? "Saving…" : "Save changes"}</Button>
+        </form>
+
+        <section className="mt-14 divide-y border-y">
+          <div className="flex flex-wrap items-center justify-between gap-4 py-5">
+            <div>
+              <h2 className="text-lg">Sign out</h2>
+              <p className="text-sm text-muted-foreground">Ends your session on this device.</p>
+            </div>
+            <Button variant="outline" onClick={handleSignOut}>Sign out</Button>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-4 py-5">
+            <div>
+              <h2 className="text-lg">Delete account</h2>
+              <p className="text-sm text-muted-foreground">Permanently removes your account record.</p>
+            </div>
+            <Button variant="outline" className="border-destructive/50 text-destructive hover:bg-destructive hover:text-destructive-foreground" onClick={handleDelete}>Delete account</Button>
+          </div>
+        </section>
+      </div>
     </div>
   );
 }

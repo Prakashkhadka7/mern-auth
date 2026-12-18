@@ -2,9 +2,9 @@ import User from "../models/user.model.js";
 import bcrypt from "bcryptjs";
 import { errorHandler } from "../utils/error.js";
 import jwt from "jsonwebtoken";
+import { verifyGoogleToken } from "../utils/verifyGoogleToken.js";
 
 export const signup = async (req, res, next) => {
-  console.log(req.body);
   const { username, email, password } = req.body;
 
   try {
@@ -12,7 +12,6 @@ export const signup = async (req, res, next) => {
     const newUser = new User({ username, email, password: hashedPassword });
     await newUser.save();
     res.status(201).json({ message: "User created successfully" });
-    console.log(res);
   } catch (error) {
     next(errorHandler(500, "User already exists"));
   }
@@ -48,7 +47,9 @@ export const signin = async (req, res, next) => {
 
 export const google = async (req, res, next) => {
   try {
-    const user = await User.findOne({ email: req.body.email });
+    // Identity comes only from the verified token, never from the request body.
+    const { email, name, picture } = await verifyGoogleToken(req.body.idToken);
+    const user = await User.findOne({ email });
     if (user) {
       const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET);
       const { password: hashedPassword, ...others } = user._doc;
@@ -64,11 +65,11 @@ export const google = async (req, res, next) => {
       const hashedPassword = bcrypt.hashSync(generatedPassword, 10);
       const newUser = new User({
         username:
-          req.body.name.split(" ").join("_").toLowerCase() +
+          (name || email.split("@")[0]).split(" ").join("_").toLowerCase() +
           Math.floor(Math.floor(Math.random() * 10000)).toString(),
-        email: req.body.email,
+        email,
         password: hashedPassword,
-        profilePicture: req.body.photo,
+        profilePicture: picture,
       });
       await newUser.save();
       const token = jwt.sign(
@@ -84,7 +85,9 @@ export const google = async (req, res, next) => {
         .status(200)
         .json(others);
     }
-  } catch (error) {}
+  } catch (error) {
+    next(error);
+  }
 };
 
 export const signout = async (req, res) => {
